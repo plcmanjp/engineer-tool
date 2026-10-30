@@ -62,8 +62,8 @@
 
   /* 폭 5단 세그먼트 */
   .scrollrow { min-width: 0; }
-  .widthseg { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; }
-  .widthseg button { flex: 1 0 max(48px, 5.5em); min-width: 0; appearance: none; border: 0; border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-family: var(--sans); font-size: 11px; font-weight: 700; min-height: 34px; cursor: pointer; padding: 0 6px; white-space: nowrap; }
+  .widthseg { display: flex; flex-wrap: nowrap; gap: 2px; font-size: 11px; }
+  .widthseg button { flex: 1; min-width: 48px; appearance: none; border: 0; border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-family: var(--sans); font-size: 11px; font-weight: 700; min-height: 48px; cursor: pointer; padding: 0 2px; white-space: nowrap; }
   .widthseg button[aria-pressed="true"] { background: var(--primary); color: #fff; font-weight: 800; }
 
   /* 4진법 라인 */
@@ -81,9 +81,10 @@
   .lampblock { display: flex; flex-direction: column; gap: 1px; margin-bottom: 3px; }
   .lampblock:last-child { margin-bottom: 0; }
 
-  /* 변환/표시 제어: 폭이 부족하면 다음 행에 표시 */
-  .controlrow { display: flex; flex-wrap: wrap; gap: 3px; font-size: 10.5px; }
-  .controlrow button { flex: 1 0 auto; min-width: 48px; min-height: 34px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--sans); font-size: 10.5px; font-weight: 700; cursor: pointer; padding: 0 10px; white-space: nowrap; }
+  /* 변환/표시 제어 5키: 한 행과 한 줄 라벨 유지 */
+  .controlrow { display: flex; flex-wrap: nowrap; gap: 2px; font-size: 10.5px; }
+  .controlrow button { flex: 1; min-width: 48px; min-height: 48px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--sans); font-size: 10.5px; font-weight: 700; cursor: pointer; padding: 0 2px; white-space: nowrap; }
+  @media (max-width: 380px) { .wrap { padding-left: 4px; padding-right: 4px; } .screen { padding-left: 6px; padding-right: 6px; } }
   .controlrow button.active { border-color: transparent; background: var(--primary-soft); color: var(--primary); }
 
   /* 비트연산 8키 1행 */
@@ -888,6 +889,45 @@
     flashKey(btn);
     btn.click();
   });
+
+  // Measure every full label; keep both groups in one row with 48px touch targets.
+  function fitButtonRows() {
+    var canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+    document.querySelectorAll(".widthseg, .controlrow").forEach(function (row) {
+      var buttons = Array.from(row.querySelectorAll("button"));
+      var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      var available = row.clientWidth - gap * (buttons.length - 1);
+      var preferred = parseFloat(getComputedStyle(row).fontSize);
+      var widths, size = preferred;
+      function measure(fontSize) {
+        return buttons.map(function (button) {
+          var style = getComputedStyle(button);
+          context.font = style.fontWeight + " " + fontSize + "px " + style.fontFamily;
+          return Math.max(48, Math.ceil(context.measureText(button.textContent.trim()).width) + 6);
+        });
+      }
+      widths = measure(size);
+      if (widths.reduce(function (a, b) { return a + b; }, 0) > available) {
+        var low = 1, high = preferred;
+        for (var i = 0; i < 16; i++) {
+          var middle = (low + high) / 2;
+          if (measure(middle).reduce(function (a, b) { return a + b; }, 0) <= available) low = middle;
+          else high = middle;
+        }
+        size = low; widths = measure(size);
+      }
+      var extra = Math.max(0, available - widths.reduce(function (a, b) { return a + b; }, 0)) / buttons.length;
+      buttons.forEach(function (button, index) {
+        button.style.fontSize = size + "px";
+        button.style.flex = "0 0 " + (widths[index] + extra) + "px";
+      });
+    });
+  }
+  addEventListener("resize", fitButtonRows);
+  new ResizeObserver(fitButtonRows).observe(document.querySelector(".screen"));
+  new MutationObserver(fitButtonRows).observe(document.querySelector(".screen"), {subtree: true, attributes: true, attributeFilter: ["aria-pressed", "class"]});
+  document.fonts.ready.then(fitButtonRows);
+  fitButtonRows();
 })();
 </script>
 
