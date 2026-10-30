@@ -347,13 +347,11 @@
   }
 
   // ── XY 그래프 (X=분해능 10분할·Y=공학값 5분할, 각 ±1밴드) ──
-  var padL = 46, padR = 12, padT = 16, padB = 34;
   function drawGraph() {
     var c = el.graph, ctx = c.getContext("2d");
     var dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
     c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     var cs = getComputedStyle(document.documentElement), col = function (n) { return cs.getPropertyValue(n).trim(); };
-    var plotW = W - padL - padR, plotH = H - padT - padB;
     if (!G) { el.graph._map = null; ctx.fillStyle = col("--muted"); ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.fillText("MIN = MAX: 직선 정의 불가", W / 2, H / 2); return; }
 
     var xLo0 = new Plot(D.min(G.inMin, G.inMax).toString()), xHi0 = new Plot(D.max(G.inMin, G.inMax).toString());
@@ -361,18 +359,58 @@
     var xB = xHi0.minus(xLo0).div(10), yB = yHi0.minus(yLo0).div(5);
     if (yB.isZero()) yB = (yLo0.isZero() ? new D(1) : yLo0.abs()).div(5);
     var xLo = xLo0.minus(xB), xHi = xHi0.plus(xB), yLo = yLo0.minus(yB), yHi = yHi0.plus(yB);
+    // Text extents reserve the same plot bounds used by rendering and dragging.
+    var fontScale = parseFloat(getComputedStyle(c).fontSize) / 16;
+    var labelFont = (9 * fontScale) + "px ui-monospace, monospace";
+    var titleFont = (10 * fontScale) + "px sans-serif", gap = 4 * fontScale;
+    function extent(text) {
+      var m = ctx.measureText(text);
+      return { width: m.width, height: (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0) };
+    }
+    ctx.font = labelFont;
+    var yLabels = Array.from({ length: 8 }, function (_, j) { return extent(fmtAx(yLo.plus(yB.times(j)))); });
+    var tickHeight = Math.max(9 * fontScale, ...yLabels.map(function (m) { return m.height; }));
+    ctx.font = titleFont;
+    var titleHeight = Math.max(10 * fontScale, extent(G.inLabel).height, extent(G.outLabel).height);
+    var padL = Math.max(46, ...yLabels.map(function (m) { return m.width + gap + 2; }));
+    var padR = 12, padT = titleHeight + gap + tickHeight / 2;
+    var padB = tickHeight * 1.5 + gap * 2 + titleHeight;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    if (plotW <= 0 || plotH <= 0) { el.graph._map = null; return; }
     var X = function (v) { return padL + new Plot(v).minus(xLo).div(xHi.minus(xLo)).toNumber() * plotW; };
     var Y = function (v) { return padT + plotH - new Plot(v).minus(yLo).div(yHi.minus(yLo)).toNumber() * plotH; };
 
-    ctx.font = "9px ui-monospace, monospace"; ctx.fillStyle = col("--muted");
+    ctx.font = labelFont; ctx.fillStyle = col("--muted");
     // 가로 그리드(5분할 ±1밴드 = 8선)
     ctx.strokeStyle = col("--line"); ctx.lineWidth = 1; ctx.textAlign = "right"; ctx.textBaseline = "middle";
     for (var j = 0; j <= 7; j++) { var yv = yLo.plus(yB.times(j)), gy = Y(yv); ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke(); ctx.fillText(fmtAx(yv), padL - 5, gy); }
     // 세로 그리드(10분할 ±1밴드 = 13선), X 라벨 홀수 분할점
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    for (var i = 0; i <= 12; i++) { var xv = xLo.plus(xB.times(i)), gx = X(xv); ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke(); if (i % 2 === 1) ctx.fillText(fmtAx(xv), gx, padT + plotH + 3); }
+    var xLabels = [];
+    for (var i = 0; i <= 12; i++) {
+      var xv = xLo.plus(xB.times(i)), gx = X(xv);
+      ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke();
+      if (i % 2 === 1) {
+        var text = fmtAx(xv), width = ctx.measureText(text).width;
+        var left = Math.max(0, Math.min(W - width, gx - width / 2));
+        xLabels.push({text: text, left: left, right: left + width});
+      }
+    }
+    var visible = [];
+    xLabels.forEach(function (label, index) {
+      if (!visible.length || xLabels[visible[visible.length - 1]].right + gap <= label.left) visible.push(index);
+    });
+    var last = xLabels.length - 1;
+    if (!visible.includes(last)) {
+      while (visible.length && xLabels[visible[visible.length - 1]].right + gap > xLabels[last].left) visible.pop();
+      visible.push(last);
+    }
+    visible.forEach(function (index) {
+      var label = xLabels[index];
+      ctx.fillText(label.text, (label.left + label.right) / 2, padT + plotH + tickHeight / 2 + gap);
+    });
     // 축 제목
-    ctx.fillStyle = col("--muted"); ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(G.inLabel, padL + plotW / 2, H); ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(G.outLabel, 2, 0);
+    ctx.fillStyle = col("--muted"); ctx.font = titleFont; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(G.inLabel, padL + plotW / 2, H); ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(G.outLabel, 2, 0);
 
     // 전달선 + 양 끝점
     ctx.strokeStyle = col("--primary"); ctx.lineWidth = 3; ctx.lineCap = "round";
@@ -392,7 +430,7 @@
       ctx.strokeStyle = col("--surface"); ctx.lineWidth = 2; ctx.stroke();
     }
     // 드래그 매핑 정보 저장
-    el.graph._map = { xLo: xLo, xHi: xHi, plotW: plotW };
+    el.graph._map = { xLo: xLo, xHi: xHi, plotW: plotW, left: padL, top: padT, height: plotH, titleHeight: titleHeight, tickHeight: tickHeight, visibleXLabels: visible.map(function (i) { return xLabels[i]; }) };
   }
 
   // ── 그래프 드래그로 PV 조정 ──
@@ -400,7 +438,7 @@
     if (!G || !el.graph._map) return;
     var rect = el.graph.getBoundingClientRect();
     var m = el.graph._map;
-    var frac = Math.max(0, Math.min(1, (clientX - rect.left - padL) / m.plotW));
+    var frac = Math.max(0, Math.min(1, (clientX - rect.left - m.left) / m.plotW));
     var v = m.xLo.plus(m.xHi.minus(m.xLo).times(String(frac)));
     var span = G.inMax.minus(G.inMin).abs();
     el.pv.value = N.plain(v, span.gte(50) ? 0 : 2); compute();
