@@ -221,6 +221,7 @@
         <label class="f" id="frameLabel">HEX 프레임 (공백, 콤마, 하이픈, 0xNN, 연속 HEX)
           <textarea id="frame" spellcheck="false" placeholder="01 03 00 00 00 0A C5 CD">01 03 00 00 00 0A C5 CD</textarea>
         </label>
+        <p class="result-note" id="modbusHandoffNote" hidden>Modbus 요청 프레임을 가져왔습니다. 통신속도와 UART 설정을 확인하세요. 결과는 요청 한 건의 전송시간이며, 응답은 포함하지 않습니다.</p>
         <div class="meta-row"><span>입력 바이트</span><b id="byteMeta">0 bytes</b></div>
         <div>
           <p class="group-label">정규화 HEX</p>
@@ -619,6 +620,23 @@
 
   applyIfaceUi();
   applyWireUi();
+  // One-time, same-tab handoff. No query string, transmission, or configuration import.
+  try {
+    const key = "engineer-tool-modbus-handoff-v1";
+    const stored = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    if (stored && stored.length < 900) {
+      const payload = JSON.parse(stored);
+      const age = Date.now() - payload?.created;
+      if (typeof payload?.frame === "string" && Number.isFinite(age) && age >= 0 && age <= 120000 &&
+          /^(?:[0-9A-F]{2} ){3,255}[0-9A-F]{2}$/.test(payload.frame) && !parseHexStrict(payload.frame).error) {
+        frameEl.value = payload.frame;
+        $("modbusHandoffNote").hidden = false;
+      }
+    }
+  } catch (_) { /* Keep the normal example when browser storage is unavailable. */ }
+  const clearHandoffNote = () => { $("modbusHandoffNote").hidden = true; };
+  [frameEl,$("modeHex"),$("modeAscii")].forEach(element => element.addEventListener(element===frameEl ? "input" : "click",clearHandoffNote));
   recompute();
 })();
 </script>
