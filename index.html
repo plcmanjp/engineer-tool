@@ -41,6 +41,12 @@
   .category-tabs button { padding-inline: 10px; }
   .tool { padding-block: 15px; }
 }
+.recent-tools{margin:.6rem 0 1rem;padding:.65rem .8rem;border:1px solid var(--line);border-radius:12px}
+.recent-head,.recent-links{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .75rem}
+.recent-head{justify-content:space-between}.recent-head h2{margin:0;font-size:.95rem}
+.recent-links a,.recent-head button{display:inline-flex;align-items:center;min-height:44px;color:inherit}
+.recent-links a{padding:0 .65rem;text-decoration:underline;text-underline-offset:.18em;overflow-wrap:anywhere}
+.recent-head button{border:0;background:none;padding:0 .4rem;font:inherit;font-size:.82rem;text-decoration:underline;cursor:pointer}
 </style>
 </head><body>
 <a class="skip-link" href="#tools">본문으로 바로가기</a>
@@ -54,10 +60,14 @@
     <button type="button" id="clearToolQuery" hidden>지우기</button>
   </div>
 </div>
+<section id="recentTools" class="recent-tools" aria-labelledby="recentTitle" hidden>
+  <div class="recent-head"><h2 id="recentTitle">최근 사용 도구</h2><button id="clearRecentTools" type="button">기록 지우기</button></div>
+  <div id="recentToolLinks" class="recent-links"></div>
+</section>
 <nav id="toolCategories" class="category-tabs" aria-label="도구 카테고리" hidden><button type="button" data-category-filter="all" aria-pressed="true">전체</button><button type="button" data-category-filter="number" aria-pressed="false">수치/기하</button><button type="button" data-category-filter="plc" aria-pressed="false">PLC DB</button><button type="button" data-category-filter="servo" aria-pressed="false">서보/모션</button><button type="button" data-category-filter="comm" aria-pressed="false">통신/코드</button></nav><p id="toolCount" class="filter-status" role="status">전체 16개 도구</p>
 <div id="toolEmpty" class="tool-empty" hidden><p>다른 검색어를 입력하거나 전체 도구에서 다시 찾아보세요.</p><button type="button" id="resetFinder">검색 조건 초기화</button></div>
 <section class="tool-category" data-category="number" aria-labelledby="category-number"><h2 class="sec-h" id="category-number">수치/기하</h2><div class="grid"><a class="tool" href="programmer-calculator/" data-keywords="HEX 16진 진법 BIN 2진 DEC AND OR XOR"><h3>프로그래머 계산기</h3><p>10진수·16진수 변환과 PLC 워드의 비트 연산.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="circumference/" data-keywords="원둘레 원주 반지름 지름 원 면적 볼트 원"><h3>원둘레 계산기</h3><p>지름·반지름으로 원주, 면적, PCD 좌표를 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="trigonometry/" data-keywords="sin cos tan 사인 코사인 탄젠트 직각삼각형 피타고라스"><h3>삼각함수 계산기</h3><p>변의 길이와 각도를 구하거나 두 좌표 사이 거리를 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="analog-scale/" data-keywords="4 20ma 0 10v 아날로그 환산 스케일링 스팬"><h3>아날로그 스케일 변환</h3><p>4–20 mA, 0–10 V, PLC 원시값을 압력·유량 등 실제 단위로 변환합니다.</p><span class="go" aria-hidden="true">→</span></a></div></section>
-<section class="tool-category" data-category="plc" aria-labelledby="category-plc"><h2 class="sec-h" id="category-plc">PLC DB</h2><div class="grid"><a class="tool" href="special-device/" data-keywords="미츠비시 MELSEC 특수 디바이스 특수 릴레이 레지스터"><h3>SM/SD 주소 검색</h3><p>미쓰비시 PLC의 SM·SD 주소를 번호나 키워드로 찾습니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="servo-alarm/" data-keywords="MELSERVO 서보 알람 에러 오류 경보"><h3>서보 이상코드 검색</h3><p>서보 이상코드의 의미와 확인 사항을 찾습니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="servo-buffer/" data-keywords="버퍼 메모리 buffer 축 모듈 위치결정"><h3>서보 버퍼 주소 계산</h3><p>위치결정 모듈과 축을 선택해 버퍼 메모리 주소를 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="inverter-alarm/" data-keywords="FREQROL 인버터 알람 경보 트립 에러"><h3>인버터 이상코드 검색</h3><p>인버터 기종과 표시 코드로 오류·경고의 의미를 찾습니다.</p><span class="go" aria-hidden="true">→</span></a></div></section>
+<section class="tool-category" data-category="plc" aria-labelledby="category-plc"><h2 class="sec-h" id="category-plc">PLC DB</h2><div class="grid"><a class="tool" href="special-device/" data-keywords="미츠비시 MELSEC 특수 디바이스 특수 릴레이 레지스터"><h3>SM/SD 주소 검색</h3><p>미쓰비시 PLC의 SM·SD 주소를 번호나 키워드로 찾습니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="servo-alarm/" data-keywords="MELSERVO 서보 알람 에러 오류 경보"><h3>서보 이상코드 검색</h3><p>서보 이상코드의 의미와 확인 사항을 찾습니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="servo-buffer/" data-keywords="버퍼 메모리 buffer 축 모듈 위치결정 QD75 QD75P2 QD75D2 QD75D2N QD75P4 QD75D4 QD75D4N QD77MS QD77MS2 QD77MS4 QD77MS16 RD77MS RD77MS2 RD77MS4 RD77MS8 RD77MS16"><h3>서보 버퍼 주소 계산</h3><p>위치결정 모듈과 축을 선택해 버퍼 메모리 주소를 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="inverter-alarm/" data-keywords="FREQROL 인버터 알람 경보 트립 에러"><h3>인버터 이상코드 검색</h3><p>인버터 기종과 표시 코드로 오류·경고의 의미를 찾습니다.</p><span class="go" aria-hidden="true">→</span></a></div></section>
 <section class="tool-category" data-category="servo" aria-labelledby="category-servo"><h2 class="sec-h" id="category-servo">서보/모션</h2><div class="grid"><a class="tool" href="gear-ratio/" data-keywords="서보 감속비 펄스 전자 기어비"><h3>전자기어비 계산기</h3><p>기구 조건을 입력해 서보 전자기어비를 구하고 검산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="uvw-stage/" data-keywords="UVW 정렬 얼라인먼트 3축 스테이지"><h3>UVW 스테이지 계산기</h3><p>상판의 위치·회전 보정값을 U·V·W 축 이동량으로 바꿉니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="inverter-conveyor/" data-keywords="벨트 컨베이어 주파수 속도 m/min RPM"><h3>인버터 컨베이어 속도</h3><p>주파수(Hz)와 기구 조건으로 이송 속도를 구하거나 역산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="servo-move-time/" data-keywords="서보 이동 시간 사이클 타임 위치결정"><h3>서보 이동시간</h3><p>이동 거리, 속도, 가감속으로 서보 이동시간을 계산합니다.</p><span class="go" aria-hidden="true">→</span></a></div></section>
 <section class="tool-category" data-category="comm" aria-labelledby="category-comm"><h2 class="sec-h" id="category-comm">통신/코드</h2><div class="grid"><a class="tool" href="ascii/" data-keywords="아스키 문자 인코딩 워드 문자표"><h3>ASCII 코드표와 입력기</h3><p>문자, ASCII 코드, PLC 워드값을 서로 변환합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="comm-code/" data-keywords="Checksum CRC16 LRC BCC 검사 코드"><h3>통신 코드 계산기</h3><p>입력한 통신 데이터의 체크섬과 CRC-16을 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="serial-time/" data-keywords="RS232 RS422 RS485 RS-232 RS-422 RS-485 UART baud bps"><h3>시리얼 통신 속도 계산기</h3><p>RS-232·422·485 설정과 프레임으로 이론 전송시간을 계산합니다.</p><span class="go" aria-hidden="true">→</span></a><a class="tool" href="modbus-rtu/" data-keywords="모드버스 Modbus RTU CRC 프레임 생성"><h3>Modbus RTU 프레임 생성기</h3><p>국번·기능 코드·주소로 Modbus RTU 요청 프레임과 CRC를 만듭니다.</p><span class="go" aria-hidden="true">→</span></a></div></section>
 <aside class="appx"><div><h2>PLC 업무수첩에서도 사용하세요</h2><p>Android 앱에서 PLC 점검과 계산 도구를 함께 사용합니다.</p></div><a class="button" href="https://plcmanjp.github.io/plc-io-check-helper/">앱 알아보기 →</a></aside>
@@ -206,6 +216,48 @@
       }
     }
   } catch (_) { /* Search still works when storage is unavailable. */ }
+  const recentKey = 'engineer-tool-recent-v1';
+  const recent = byId('recentTools');
+  const recentLinks = byId('recentToolLinks');
+  const knownTools = new Map(cards.map((card) => [card.getAttribute('href'), card]));
+  const readRecent = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(recentKey) || '[]');
+      return Array.isArray(saved) ? [...new Set(saved.filter((id) => knownTools.has(id)))].slice(0, 3) : [];
+    } catch (_) { return []; }
+  };
+  function renderRecent() {
+    const ids = readRecent();
+    recentLinks.replaceChildren(...ids.map((id) => {
+      const link = document.createElement('a');
+      link.href = id;
+      link.textContent = knownTools.get(id).querySelector('h3').textContent;
+      return link;
+    }));
+    recent.hidden = ids.length === 0 || search.value.trim() !== '';
+  }
+  function recordRecent(event) {
+    if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+    const id = event.target.closest('a')?.getAttribute('href');
+    if (!knownTools.has(id)) return;
+    try {
+      localStorage.setItem(recentKey, JSON.stringify([id, ...readRecent().filter((item) => item !== id)].slice(0, 3)));
+    } catch (_) { /* Tool links stay available without storage. */ }
+  }
+  for (const event of ['click', 'auxclick']) {
+    cards.forEach((card) => card.addEventListener(event, recordRecent));
+    recentLinks.addEventListener(event, recordRecent);
+  }
+  byId('clearRecentTools').addEventListener('click', () => {
+    try { localStorage.removeItem(recentKey); } catch (_) { return; }
+    renderRecent();
+    search.focus();
+  });
+  addEventListener('pageshow', renderRecent);
+  addEventListener('storage', (event) => {
+    if (event.key === recentKey || event.key === null) renderRecent();
+  });
+  renderRecent();
   function update() {
     const query = searchable(search.value);
     const tokens = query.words ? query.words.split(' ') : [];
@@ -231,6 +283,7 @@
       : '일치하는 도구가 없습니다.';
     clear.hidden = search.value === '';
     empty.hidden = matching !== 0;
+    recent.hidden = recentLinks.childElementCount === 0 || search.value.trim() !== '';
     try { sessionStorage.setItem(storageKey, JSON.stringify({ category, query: search.value })); } catch (_) {}
   }
   buttons.forEach((button) => button.addEventListener('click', () => {
