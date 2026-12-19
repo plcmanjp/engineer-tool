@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" id="themeColor" content="#e9edf1">
+<link rel="icon" href="/engineer-tool/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tool-shell.css">
+<link rel="icon" href="/engineer-tool/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/engineer-tool/apple-touch-icon.png">
+<title>PLC 2워드 해석: DINT·UDINT·REAL 변환 | 엔지니어 도구</title>
+<meta name="description" content="연속된 PLC 워드 두 개를 32비트 HEX, DINT, UDINT, REAL로 해석합니다. 워드 순서를 바꿔 결과를 비교하세요.">
+<meta property="og:title" content="PLC 2워드 해석 | PLCManJP 엔지니어 도구">
+<meta property="og:description" content="PLC 워드 두 개를 결합해 정수와 실수 값을 확인합니다."><meta property="og:type" content="website"><meta property="og:url" content="https://plcmanjp.github.io/engineer-tool/plc-two-word/"><meta property="og:image" content="https://plcmanjp.github.io/engineer-tool/og-engineer-tool.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="엔지니어 계산 도구"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://plcmanjp.github.io/engineer-tool/plc-two-word/">
+
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  .wrap{max-width:58rem;margin:0 auto;padding:1rem}
+  .word-tool h2{font-size:1rem;margin:0 0 .25rem}
+  .word-tool{margin:0 0 1rem;padding:clamp(.75rem,3vw,1.25rem);background:var(--surface);border:1px solid var(--line);border-radius:.75rem}
+  .word-tool p{font-size:.9rem;color:var(--muted);margin:.25rem 0 .7rem}
+  .word-controls,.word-inputs,.word-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+  .word-tool label{display:grid;gap:.2rem;min-width:0;font-size:.85rem}
+  .word-tool select,.word-tool input,.word-tool button{font:inherit;color:var(--ink);background:var(--paper);padding:.45rem .55rem;min-height:44px;border:1px solid var(--line);border-radius:.4rem;min-width:0;width:100%}
+  .word-tool input{font-size:1rem}
+  .word-tool input[aria-invalid="true"]{border-color:var(--danger)}
+  .word-inputs,.word-results{margin-top:.6rem}
+  .word-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+  .word-tool button{width:auto;cursor:pointer}
+  .word-results div{min-width:0;background:var(--surface2);border-radius:.4rem;padding:.45rem .55rem}
+  .word-results dt{font-size:.82rem;color:var(--muted)}
+  .word-results dd{font:650 clamp(.82rem,3.8vw,1.05rem)/1.35 ui-monospace,monospace;margin:0;overflow-wrap:anywhere}
+  .word-tool #plcWordMessage{color:var(--danger)}
+  .word-tool{max-width:42rem}
+  .word-tool p:last-child{margin-bottom:0}
+  .word-tool :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media(max-width:370px){.word-controls{grid-template-columns:1fr}}
+</style>
+<script src="../assets/theme-init.js"></script>
+<link rel="stylesheet" href="../assets/site-theme.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="tw">
+      <div class="crumb"><a href="/">PLCManJP</a><span class="sep">/</span><a href="../">엔지니어 도구</a><span class="sep">/</span><span class="cur">PLC 2워드 해석</span></div>
+      <button class="themebtn" id="themeBtn" type="button" aria-label="테마 전환: 현재 라이트" aria-live="polite"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.47-.04-.93-.11-1.38A7 7 0 0 1 12 3Z"/></svg><span id="themeLbl">라이트</span></button>
+    </div>
+  </div>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">엔지니어 도구</p>
+    <h1 class="page">PLC 2워드 해석</h1>
+    <p class="lede">연속된 16비트 워드 두 개를 하나의 32비트 값으로 읽습니다.</p>
+  </header>
+  <section class="word-tool" id="plcWords" aria-labelledby="wordTitle" hidden>
+    <h2 id="wordTitle">입력과 결과</h2>
+    <p>PLC에서 읽은 연속 두 워드를 주소 순서대로 넣으세요. 워드 순서는 장비 설정에 맞춥니다.</p>
+    <div class="word-controls">
+      <label>입력 진법<select id="plcWordRadix"><option value="hex">16진수 (HEX)</option><option value="dec">10진수 (DEC)</option></select></label>
+      <label>워드 순서<select id="plcWordOrder"><option value="low">첫 워드가 하위</option><option value="high">첫 워드가 상위</option></select></label>
+    </div>
+    <div class="word-inputs">
+      <label>첫 워드 (예: D100)<input id="plcWordFirst" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="16"></label>
+      <label>다음 워드 (예: D101)<input id="plcWordSecond" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="16"></label>
+    </div>
+    <div class="word-actions"><button type="button" id="plcWordSwap">워드 순서 뒤집기</button><button type="button" id="plcWordDemo">예제 입력</button></div>
+    <p id="plcWordMessage" role="status" hidden></p>
+    <dl class="word-results" aria-live="polite">
+      <div><dt>32비트 HEX</dt><dd id="plcWordHex">—</dd></div>
+      <div><dt>실수 (REAL)</dt><dd id="plcWordFloat">—</dd></div>
+      <div><dt>부호 있는 정수 (DINT)</dt><dd id="plcWordSigned">—</dd></div>
+      <div><dt>부호 없는 정수 (UDINT)</dt><dd id="plcWordUnsigned">—</dd></div>
+    </dl>
+    <p>워드 내부의 바이트는 바꾸지 않습니다. REAL은 같은 32비트를 단정밀도 실수로 읽은 값입니다.</p>
+  </section>
+  <noscript><p>워드값을 계산하려면 JavaScript를 켜세요.</p></noscript>
+  <p><a href="../programmer-calculator/">프로그래머 계산기: 진법 변환·비트 연산</a></p>
+</main>
+<script src="../assets/theme.js"></script>
+<script src="../assets/plc-two-word.js"></script>
+</body>
+</html>
