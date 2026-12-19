@@ -32,6 +32,8 @@ dd,.stage-delta{font-variant-numeric:tabular-nums}
 .unit{font-size:.72em;font-weight:500}
 .summary-note,.delay,.input-warning{font-size:.86rem;margin-top:.5rem}
 .delay{padding:.45rem .58rem;background:var(--warn-soft);color:var(--warn);border-radius:.35rem;overflow-wrap:anywhere}
+.delay button{margin:.32rem 0 0;display:block;font-size:.8rem;color:inherit}
+.phase:focus-visible{outline:2px solid var(--focus)}
 .up{color:var(--warn)}
 .down{color:var(--good)}
 .input-warning,[aria-invalid=true]{color:var(--danger)}
@@ -46,7 +48,7 @@ button:hover:not(:disabled){border-color:var(--primary)}
 button:disabled{opacity:.5;cursor:default}
 .primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 .primary:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--on-primary)}
-input{width:100%;min-width:0;background:var(--paper);padding:.4rem .5rem}
+input{width:100%;min-width:0;font-size:1rem;color:var(--ink);background:var(--paper);padding:.4rem .5rem}
 input[aria-invalid=true]{outline:1px solid var(--danger);outline-offset:-1px}
 label{min-width:0;display:grid;gap:.18rem;font-size:.82rem;color:var(--muted)}
 label:focus-within{color:var(--ink)}
@@ -95,7 +97,7 @@ footer{padding-block:.7rem 1.25rem;color:var(--muted);font-size:.88rem}
 <div><dt>실측 − 예상</dt><dd id="difference">—</dd></div>
 </dl>
 <p id="actualSource" class="summary-note muted"></p>
-<p id="delay" class="delay" hidden></p>
+<div id="delay" class="delay" hidden><p id="delayText"></p><button id="jumpDelay" type="button">단계로 이동</button></div>
 <details class="manual"><summary>사이클 전체를 따로 쟀다면</summary><label for="measured">사이클 실측 (초)<input id="measured" inputmode="decimal" maxlength="12"></label><p class="muted">전체 실측값을 입력하면 위 실측에 사용합니다. 단계별 차이는 그대로 표시됩니다.</p></details>
 <p id="error" class="input-warning" role="status" hidden></p>
 </section>
@@ -109,5 +111,5 @@ footer{padding-block:.7rem 1.25rem;color:var(--muted);font-size:.88rem}
 </div>
 </main>
 <footer class="wrap"><a href="../servo-move-time/">서보 한 축의 이동시간 계산</a></footer>
-<script src="../assets/theme.js"></script><script src="../assets/cycle-time.js?v=2"></script>
+<script src="../assets/theme.js"></script><script src="../assets/cycle-time.js?v=3"></script>
 </body></html>
