@@ -42,6 +42,7 @@
 .viz-controls button{min-height:44px;padding:.35rem .8rem;border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent;font:inherit;font-weight:650}
 .viz-controls button:disabled{opacity:.5}
 .viz-controls button:focus-visible,.viz-card input:focus-visible,.profile-graph:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.profile-axis-label{font-size:.82rem;font-weight:650;margin:.4rem 0 .15rem}
 .profile-graph{cursor:crosshair;touch-action:pan-y;display:block;margin:.35rem 0}
 #profileCursor{width:100%;min-height:44px;margin:0;cursor:ew-resize}
 .profile-legend{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.85rem;margin:.25rem 0 .4rem}
@@ -118,7 +119,9 @@ canvas { background:#f3f6f9; }
         <div class="profile-legend" aria-hidden="true">
           <span style="--phase:#2484c4">가속</span><span style="--phase:#26967e">정속</span><span style="--phase:#d18031">감속</span>
         </div>
+        <div class="profile-axis-label" aria-hidden="true">위치 (mm)</div>
         <canvas id="pos" class="profile-graph" width="480" height="120"></canvas>
+        <div class="profile-axis-label" aria-hidden="true" id="profileSpeedLabel">속도 (mm/sec)</div>
         <canvas id="vel" class="profile-graph" width="480" height="120"></canvas>
         <label for="profileCursor">시간 커서</label>
         <input type="range" id="profileCursor" min="0" max="1000" step="1" value="0" aria-describedby="profileReadout">
@@ -287,6 +290,7 @@ function render() {
   ["rewind", "step01", "step1", "end"].forEach(id => { document.getElementById(id).disabled = !canPlay || playing; });
   const slider = document.getElementById("profileCursor");
   const readout = document.getElementById("profileReadout");
+  document.getElementById("profileSpeedLabel").textContent = "속도 (" + document.getElementById("speedUnit").value + ")";
   slider.disabled = !canPlay;
   slider.value = canPlay ? Math.round(Math.max(0,Math.min(1,sim/p.T))*1000) : 0;
   if (p.err) { readout.textContent = "유효한 값을 입력하면 시간점을 확인할 수 있습니다."; slider.removeAttribute("aria-valuetext"); err.textContent = p.err; out.textContent = ""; draw("pos", q => q.x); draw("vel", q => q.v); return; }
