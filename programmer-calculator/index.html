@@ -904,6 +904,7 @@
     if (e.ctrlKey || e.altKey || e.metaKey) return; // 복사·브라우저 단축키 보존
     if (helpIsOpen()) return; // 도움말 팝업이 열려 있으면 계산기 입력을 받지 않는다(Esc는 dialog가 처리)
     var ae = document.activeElement, tag = ae ? ae.tagName : "";
+    if (ae && ae.closest("#plcWords")) return; // Preserve keyboard controls inside the PLC panel.
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable)) return;
     var k = e.key;
     // 포커스된 버튼·링크는 Enter/Space 기본 동작(그 요소 활성화)을 그대로 둔다
