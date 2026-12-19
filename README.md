@@ -51,3 +51,11 @@ PLC와 자동화 실무에서 자주 사용하는 계산과 변환을 브라우�
 ## 계산 라이브러리
 
 십진 계산은 [decimal.js 10.6.0](https://github.com/MikeMcl/decimal.js/tree/v10.6.0)의 로컬 사본을 사용합니다. MIT 라이선스는 assets/vendor/decimal-LICENCE.md에 있습니다. 런타임 CDN 요청은 없습니다.
+
+### 도구 시각화
+
+- 컨베이어: `3D 동작 보기`를 누를 때만 로컬 Three.js를 불러옵니다. WebGL 2 미지원 기기에서는 기존 계산 결과를 그대로 쓸 수 있습니다. 3D는 개념도이며 실제 장비 치수·시간·가감속의 재현이 아닙니다.
+- UVW: 이동 계산에 쓰인 상판 위치와 회전을 2D로 표시합니다. 축 화살표는 방향을 보여주며 길이로 이송량을 판독하지 않습니다.
+- 서보 이동시간: 그래프를 누르거나 시간 커서를 움직여 기존 이론 프로파일의 위치·속도를 읽습니다.
+
+`assets/vendor/three-conveyor.min.js`는 Three.js 0.183.2(MIT, `assets/vendor/three-LICENSE.txt`)의 컨베이어 사용 모듈만 esbuild 0.25.12로 번들한 파일입니다. 갱신 시 `assets/conveyor-3d.js` 첫 줄의 import 목록을 그대로 `export { … } from 'three';`로 만든 임시 진입점에서 `esbuild --bundle --minify --format=esm --target=es2020 --legal-comments=inline`으로 빌드합니다. 런타임 CDN 요청은 없습니다.
