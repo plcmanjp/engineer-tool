@@ -123,6 +123,12 @@
   .device-bar .back:hover { color: var(--primary); }
   a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+.tool-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:.6rem 0}
+.tool-actions button{min-height:44px;padding:.45rem .8rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.tool-actions button:disabled{opacity:.5;cursor:default}
+.tool-actions button:focus-visible,.copy-fallback textarea:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.tool-actions [role=status]{font-size:.86rem}.copy-fallback:not([hidden]){display:block;margin:.5rem 0}
+.copy-fallback textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;background:transparent;color:inherit;font:inherit}
 </style>
 <script src="../assets/theme-init.js"></script>
 <link rel="stylesheet" href="../assets/site-theme.css">
@@ -274,6 +280,13 @@
           <div class="meta-row"><span>데이터 효율</span><b id="rEff">—</b></div>
         </div>
         <span class="badge warn" id="resultWarn" hidden></span>
+        <div class="tool-actions">
+          <button id="copyResult" type="button" disabled>조건과 결과 복사</button>
+          <span id="copyStatus" role="status"></span>
+        </div>
+        <label class="copy-fallback" id="copyFallback" hidden>복사할 요약 (길게 누르거나 복사 단축키 사용)
+          <textarea id="copyText" rows="4" readonly></textarea>
+        </label>
         <p class="result-note">이론상 선로 시간에 입력한 지연만 더한 값입니다. 실제 장치 응답시간과는 차이가 있을 수 있습니다.</p>
       </div>
     </div>
@@ -289,6 +302,7 @@
 
 <script src="../assets/vendor/decimal.js"></script>
 <script src="../assets/decimal-input.js"></script>
+<script src="../assets/result-copy.js"></script>
 <script>
 (function () {
   const N = CalcDecimal;
@@ -408,7 +422,12 @@
     return dataBits + p + stopBits;
   }
 
+  let copySummary = "";
+  bindEngineerResultCopy(() => copySummary);
+
   function clearResult(msg) {
+    copySummary = "";
+    $("copyResult").disabled = true;
     $("wireTime").textContent = msg || "—";
     $("wireTime").className = "result-main empty";
     ["rSetup", "rBytes", "rBpc", "rTotalBits", "rBitTime", "rCharTime", "rOverhead", "rTotal", "rCps", "rEff"].forEach((id) => {
@@ -419,6 +438,8 @@
   }
 
   function recompute() {
+    $("copyStatus").textContent = "";
+    $("copyFallback").hidden = true;
     // UART 축약 표기
     const dataBits = parseInt($("dataBits").value, 10);
     const parity = $("parity").value;
@@ -522,6 +543,19 @@
     const rw = $("resultWarn");
     if (overheadUs.gt(wireUs)) { rw.hidden = false; rw.textContent = "추가 지연 합이 순수 전송시간보다 큽니다."; }
     else rw.hidden = true;
+    const lines = [
+      "시리얼 통신 전송시간 (이론값)",
+      ifaceLabel + " · " + baud + " bps · " + uartAbbr(dataBits, parity, stopBits) + " · " + bytes.length + "바이트",
+      "순수 전송시간: " + $("wireTime").textContent,
+      "추가 지연 합계: " + $("rOverhead").textContent,
+      "예상 총시간: " + $("rTotal").textContent,
+      "추가 지연 (µs): 프레임 전 " + pre + " / 바이트 간 " + gap + " / 프레임 후 " + post +
+        (turnApplies ? " / 송수신 전환 " + turn : ""),
+      "실제 장치 응답시간은 포함하지 않습니다."
+    ];
+    for (const warning of [frameWarn, tw, rw]) if (!warning.hidden) lines.push("주의: " + warning.textContent);
+    copySummary = lines.join("\n");
+    $("copyResult").disabled = false;
   }
 
   function applyIfaceUi() {
