@@ -175,13 +175,13 @@
   <header>
     <p class="eyebrow">엔지니어 도구</p>
     <h1 class="page">UVW 스테이지 계산기</h1>
-    <p class="lede">스테이지 보정값과 축 이송량을 변환하고 스트로크 한계를 확인하세요.</p>
+    <p class="lede">X·Y·회전 보정값으로 각 축의 이송량과 목표 위치를 계산합니다.</p>
   </header>
 
   <section class="device">
     <div class="device-bar"><a class="back" href="../" aria-label="도구 목록으로">&larr;</a><h2>UVW 스테이지 계산기</h2><button class="helpbtn" id="toolHelpBtn" data-tool-help-open="toolHelp" aria-controls="toolHelp" type="button" aria-haspopup="dialog"><span aria-hidden="true">?</span> 도움말</button></div>
     <div class="screen">
-      <p class="hint0">보정값(X, Y, T)과 축 이송량을 상호 변환합니다. PLC 통신과 축 구동은 하지 않습니다.</p>
+      <p class="hint0">계산 전용입니다. PLC 연결이나 축 구동은 하지 않습니다.</p>
 
       <!-- 공유 파라미터 카드 (두 탭이 함께 쓴다) -->
       <div class="zone params">
@@ -225,7 +225,7 @@
         <div class="zone input">
           <div class="zone-head">
             <div class="h">▶ 보정값</div>
-            <div class="sub">스테이지를 얼마나 움직일지 넣습니다</div>
+            <div class="sub">dX·dY는 평행 이동, dT는 회전입니다.</div>
           </div>
           <div class="params-grid cols3">
             <label class="f">dX (mm)<input id="dx" inputmode="decimal" spellcheck="false" value="0"></label>
@@ -237,7 +237,7 @@
         <div class="zone input">
           <div class="zone-head">
             <div class="h">▶ 축 현재값</div>
-            <div class="sub">절대 목표값의 기준입니다. 역산 탭과 같은 값을 씁니다</div>
+            <div class="sub">축 목표값 = 현재값 + 이송량</div>
           </div>
           <div class="params-grid" id="moveCurrent"></div>
         </div>
@@ -247,7 +247,7 @@
         <div class="zone output">
           <div class="zone-head">
             <div class="h">▼ 결과</div>
-            <div class="sub">축별 이송량과 절대 목표값, 스트로크 리미트 판정</div>
+            <div class="sub">이송량·목표값·리미트</div>
           </div>
           <span class="badge err" id="moveErr" hidden></span>
           <span class="badge err" id="limitBadge" hidden></span>
@@ -256,19 +256,19 @@
             <h3>보정 전·후 평면도</h3>
             <div class="uvw-zoom">
               <label><input type="checkbox" id="uvwZoom" aria-describedby="uvwScaleText">축 이동 10배 확대</label>
-              <p id="uvwScaleText">축 이동 ×1 · 상판과 같은 비율</p>
+              <p id="uvwScaleText">축 이송 ×1</p>
             </div>
-            <svg id="uvwDrawing" role="img" aria-label="상판 보정 전후와 각 축의 레일 및 슬라이더 위치. 오른쪽은 +X, 위는 +Y입니다. 수치는 아래 목록을 참조하세요." viewBox="0 0 440 330"></svg>
+            <svg id="uvwDrawing" role="img" aria-label="상판과 축 위치의 보정 전후. 오른쪽은 +X, 위쪽은 +Y. 축별 수치는 그림 아래에 있습니다." viewBox="0 0 440 330"></svg>
             <div class="uvw-keys" aria-hidden="true"><span>━ 고정 레일</span><span>□ 현재</span><span>■ 목표</span><span>→ 축 이송</span></div>
             <p id="uvwDelta"></p>
             <ul id="uvwAxesText" aria-label="축별 현재 위치, 목표 위치 및 이송량"></ul>
-            <figcaption><p>점선은 보정 전 상판, 실선은 보정 후 상판입니다. 각 축의 현재·목표 수치는 계산값이며, 그림은 입력한 반경과 배치각을 기준으로 상대 이동을 보여주는 개념도입니다. 레일 길이는 실제 스트로크 한계를 뜻하지 않습니다. 장비 치수와 간섭 판단에는 사용하지 마세요.</p></figcaption>
+            <figcaption><p>상판: 점선은 보정 전, 실선은 보정 후. 레일 길이는 실제 스트로크가 아닙니다. 치수·간섭 확인에는 장비 도면을 보세요.</p></figcaption>
           </figure>
           <div class="mtable" id="moveTable" hidden>
             <div class="mrow head"><span>축</span><span>이송량</span><span>목표값</span><span>리미트</span></div>
             <div id="moveRows"></div>
           </div>
-          <p class="result-note" id="limitSkipNote" hidden>최소가 최대보다 작지 않은 축은 리미트 확인을 건너뜁니다.</p>
+          <p class="result-note" id="limitSkipNote" hidden>최소값이 최대값보다 작은 축만 리미트를 확인합니다.</p>
         </div>
 
         <div class="zone params">
@@ -290,7 +290,7 @@
         <div class="zone input">
           <div class="zone-head">
             <div class="h">▶ 기준값 (선택)</div>
-            <div class="sub">이동량 = 축 현재값 - 기준값. 비우면 0으로 봅니다</div>
+            <div class="sub">이송량 = 현재값 − 기준값. 기준값을 비우면 0으로 계산합니다.</div>
           </div>
           <div class="params-grid" id="invReference"></div>
         </div>
@@ -300,7 +300,7 @@
         <div class="zone output">
           <div class="zone-head">
             <div class="h">▼ 스테이지 위치</div>
-            <div class="sub">축 이송량에서 되짚은 X, Y, T</div>
+            <div class="sub">축 이송량으로 구한 X·Y·회전값</div>
           </div>
           <span class="badge err" id="invErr" hidden></span>
           <p class="result-empty" id="invEmpty" hidden>값을 입력하면 결과가 나옵니다</p>
@@ -320,12 +320,12 @@
         <div class="zone params">
           <div class="zone-head">
             <div class="h">▶ 교차 검증</div>
-            <div class="sub">대칭 쌍 두 경로로 회전각을 따로 구해 맞춰 봅니다</div>
+            <div class="sub">X축 쌍과 Y축 쌍에서 구한 회전각을 비교합니다.</div>
           </div>
           <div class="meta-row"><span>경로 A (X 쌍)</span><b id="rPathA">—</b></div>
           <div class="meta-row"><span>경로 B (Y 쌍)</span><b id="rPathB">—</b></div>
           <div class="meta-row"><span>편차</span><b id="rPathDev">—</b></div>
-          <p class="result-note" id="crossThreeNote" hidden>경로 B는 대칭인 Y 구동축 쌍이 필요해서 4축 모드에서만 나옵니다.</p>
+          <p class="result-note" id="crossThreeNote" hidden>경로 B는 4축 모드에서 Y 구동축이 대칭일 때만 계산합니다.</p>
         </div>
 
         <div class="zone params">
@@ -1077,8 +1077,8 @@
     uvwDrawingState = [geometry, correction, result, currentMm];
     const zoom = $("uvwZoom").checked ? 10 : 1;
     $("uvwScaleText").textContent = zoom === 1
-      ? "축 이동 ×1 · 상판과 같은 비율"
-      : "축 이송만 ×10 · 상판 보정과 수치는 그대로";
+      ? "축 이송 ×1"
+      : "축 이송만 ×10";
     const {dxMm: dx, dyMm: dy, dtDeg: turn} = correction;
     const radius = geometry.radiusMm;
     // Normalize before multiplying by the drawing magnification to avoid numerical overflow.
@@ -1378,15 +1378,17 @@
     <button class="toolhelp-close" id="toolHelpClose" data-tool-help-close type="button" aria-label="닫기">&times;</button>
   </div>
   <div class="toolhelp-body">
-    <p>보정값(X, Y, T)으로 축 이송량을 계산하고, 축 현재값으로 위치를 역산합니다.</p>
-    <h4>사용 방법</h4><ol><li>파라미터를 펼쳐 3축과 4축 중 하나를 고르고, 반경 R과 각 축의 각도, 구동방향을 설정합니다.</li><li>스트로크 최소와 최대는 선택 입력입니다. 최소가 최대보다 작은 축만 리미트를 확인합니다.</li><li>이송량 탭에서 보정값 dX, dY, dT와 축 현재값을 넣으면 각 축의 이송량과 목표값이 나옵니다.</li><li>역산 탭에서 축 현재값과 기준값을 넣으면 스테이지 X, Y, T가 나옵니다. 왕복 검산은 결과를 다시 정방향으로 계산해 대조합니다.</li><li>계산 전제: 회전은 근사식이 아니라 정확식을 쓰므로 각도가 커도 값이 맞고, 각 축은 자기 구동방향(X 또는 Y)으로만 움직입니다.</li></ol>
-    <h4>참고</h4>
+    <h4>입력 순서</h4>
+    <ol>
+      <li><strong>파라미터:</strong> 3축 또는 4축을 선택합니다. 반경 R, 축 배치각, X/Y 구동 방향을 실제 배치에 맞춥니다. 리미트를 확인할 축은 스트로크 최소·최대값도 입력합니다.</li>
+      <li><strong>이송량:</strong> dX·dY·dT와 각 축의 현재값을 넣습니다. 결과표에서 이송량, 목표값, 리미트를 확인합니다. 평면도에서 □는 현재, ■는 목표입니다. 작은 이동은 ‘축 이동 10배 확대’로 볼 수 있습니다. 계산값은 바뀌지 않습니다.</li>
+      <li><strong>역산:</strong> 축 현재값과 기준값을 넣으면 상판의 X·Y·회전값이 나옵니다. ‘왕복 검산’은 계산 결과를 반대 방향으로 넣어 처음 값과 비교합니다.</li>
+    </ol>
+    <h4>계산 기준</h4>
     <ul>
-      <li>계산 전제: 회전은 근사식이 아니라 정확식을 쓰므로 각도가 커도 값이 맞고, 각 축은 자기 구동방향(X 또는 Y)으로만 움직입니다.</li>
-      <li>X 구동축의 이송량에는 dY가 들어가지 않고, Y 구동축의 이송량에는 dX가 들어가지 않습니다. 축이 그 방향으로 구속돼 있기 때문입니다.</li>
-      <li>검산값: R 134.35 mm, U축 45도 X구동에서 1도 회전이면 U 이송량은 <code>-1.672 mm</code>입니다.</li>
-      <li>대칭 쌍이 없는 배치는 닫힌 식이 없어 수치해로 풉니다. 결과 카드에 계산 방식과 최대 잔차가 함께 나옵니다.</li>
-      <li>축 이송량 조합이 물리적으로 나올 수 없거나 해가 수렴하지 않으면 값을 표시하지 않습니다. 반쯤 수렴한 값을 결과로 내보내지 않습니다.</li>
+      <li>각 축은 설정한 X 또는 Y 방향으로만 움직입니다. X 구동축에는 dY가, Y 구동축에는 dX가 반영되지 않습니다. 회전에는 삼각함수를 사용합니다.</li>
+      <li>검산 예: R 134.35 mm, U축 배치각 45°, X 구동에서 dX = dY = 0, dT = +1°이면 U축은 <code>-1.672 mm</code> 이동합니다.</li>
+      <li>역산은 정해식 조건을 충족하지 않으면 수치해를 사용합니다. 결과에 계산 방식과 최대 잔차를 표시합니다. 이송량 조합이 성립하지 않거나 수렴하지 않으면 값을 표시하지 않습니다.</li>
     </ul>
   </div>
 </dialog>
