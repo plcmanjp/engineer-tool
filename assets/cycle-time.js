@@ -8,7 +8,7 @@
     {name:'검사', actual:'1', moves:[['센서 확인','0.9']]},
     {name:'복귀', actual:'1.1', moves:[['후진','1.1']]}
   ];
-  let dirty = false;
+  let dirty = false, delayTarget = null;
   const el = (tag,text) => {const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 
   // Keep all arithmetic in integer milliseconds.
@@ -76,7 +76,8 @@
     stages.forEach(s=>s.g.view.toggleAttribute('data-delayed',ties.includes(s)));
     const delay=get('delay');
     delay.hidden=ties.length===0;
-    delay.textContent=ties.length?'비교한 단계 중 가장 큰 지연: '+ties[0].name+(ties.length>1?' 외 '+(ties.length-1)+'개':'')+' (+'+top/1000+'초)':'';
+    delayTarget=ties[0]?.g.view??null;
+    get('delayText').textContent=ties.length?'비교한 단계 중 가장 큰 지연: '+ties[0].name+(ties.length>1?' 외 '+(ties.length-1)+'개':'')+' (+'+top/1000+'초)':'';
     const error=get('error');
     error.hidden=!invalid&&!manual.bad;
     error.textContent=error.hidden?'':'시간은 0~86400초, 소수 셋째 자리까지 입력하세요.';
@@ -126,7 +127,7 @@
   }
   function addStage(data={name:'',actual:'',moves:[['','']]},focus=false) {
     const view=el('fieldset'),legend=el('legend'),settings=el('div'),values=el('dl'),content=el('div'),actions=el('div');
-    view.className='phase';settings.className='phase-settings';values.className='phase-kpis';content.className='rows';actions.className='actions stage-actions';
+    view.className='phase';view.tabIndex=-1;settings.className='phase-settings';values.className='phase-kpis';content.className='rows';actions.className='actions stage-actions';
     const name=field('단계 이름',data.name),actual=field('단계 실측 (초)',data.actual,true);
     const g={view,legend,content,name:name.input,actual:actual.input,rows:[]};
     g.plannedValue=kpi(values,'단계 예상');g.actualValue=kpi(values,'단계 실측');g.gapValue=kpi(values,'차이');
@@ -147,6 +148,7 @@
     dirty=false;updateLabels();calculate();
   }
   get('cycleApp').addEventListener('input',()=>{dirty=true;calculate();});
+  get('jumpDelay').addEventListener('click',()=>{if(delayTarget){delayTarget.focus({preventScroll:true});delayTarget.scrollIntoView({block:'start'});}});
   get('add').addEventListener('click',()=>addStage(undefined,true));
   get('example').addEventListener('click',()=>{if(!dirty||window.confirm('현재 입력을 예제로 바꿀까요?'))load(sample);});
   get('reset').addEventListener('click',()=>{if(!dirty||window.confirm('입력한 시간을 모두 지울까요?'))load();});
