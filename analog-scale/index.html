@@ -115,6 +115,7 @@
 .tool-actions button:focus-visible,.copy-fallback textarea:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .tool-actions [role=status]{font-size:.86rem}.copy-fallback:not([hidden]){display:block;margin:.5rem 0}
 .copy-fallback textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;background:transparent;color:inherit;font:inherit}
+#checkSheet summary{padding:.65rem .85rem;cursor:pointer;font-weight:700}#checkSheet p,#checkBody{margin:.55rem .85rem}#checkTolerance{max-width:18rem} .check-scroll{overflow:auto;max-width:100%;margin:.6rem 0}.check-scroll table{border-collapse:collapse;width:100%;min-width:37rem}.check-scroll th,.check-scroll td{padding:.35rem .45rem;text-align:right;border-bottom:1px solid var(--line,#b8a998);white-space:nowrap}.check-scroll input{width:7rem}.check-scroll:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 </style>
 <script src="../assets/theme-init.js"></script>
 <link rel="stylesheet" href="../assets/site-theme.css">
@@ -155,6 +156,17 @@
         <div class="zone-head"><span class="h"><span>&#9660;</span><span id="outHead">변환값(출력값) 파라미터</span></span><span class="sub" id="outSub">공학단위</span></div>
         <div id="zoneOutput"></div>
       </div>
+      <details id="checkSheet" class="zone" hidden>
+        <summary>5점 검산표</summary>
+        <p>실측은 PLC 카운트로 입력하세요. 편차는 실측 − 기대입니다. 범위나 변환 방향이 바뀌면 실측값과 허용치를 지웁니다.</p>
+        <p id="checkHelp" role="status"></p>
+        <div id="checkBody" hidden>
+          <label class="f">허용 편차 (카운트, 선택)<input id="checkTolerance" inputmode="decimal" placeholder="미입력 시 판정 없음"></label>
+          <div class="check-scroll" tabindex="0" role="region" aria-label="검산표 가로 스크롤"><table><thead><tr><th scope="col">점</th><th scope="col" id="checkSignalHead">신호</th><th scope="col" id="checkEuHead">공학값</th><th scope="col">기대 카운트</th><th scope="col">실측 카운트</th><th scope="col">편차</th><th scope="col">판정</th></tr></thead><tbody id="checkRows"></tbody></table></div>
+          <div class="tool-actions"><button type="button" id="checkCopy">엑셀 붙여넣기용 복사</button><span id="checkStatus" role="status"></span></div>
+          <label class="copy-fallback" id="checkFallback" hidden>복사할 표<textarea id="checkText" rows="6" readonly></textarea></label>
+        </div>
+      </details>
 
       <!-- 3) 현재값 + 변환값 (병합, 녹색) -->
       <div class="zone green">
@@ -255,6 +267,7 @@
 <script src="../assets/vendor/decimal.js"></script>
 <script src="../assets/decimal-input.js"></script>
 <script src="../assets/result-copy.js"></script>
+<script src="../assets/analog-check.js"></script>
 <script>
 (function () {
   var mode = "AD", sigUnit = "mA";
@@ -325,6 +338,7 @@
   function fmtAx(v) { return N.plain(v, 2); }
   function within(v, a, b) { return v.gte(D.min(a, b)) && v.lte(D.max(a, b)); }
   var G = null;
+  var checkSheet = bindAnalogCheck(N);
   bindEngineerResultCopy(function () {
     if (el.resultBox.hidden || !G) return "";
     var unit = el.euUnit.value.trim();
@@ -370,6 +384,9 @@
     var sMin = num(el.sigMin), sMax = num(el.sigMax);
     var eMin = num(el.euMin), eMax = num(el.euMax), eUnit = el.euUnit.value.trim();
     var pv = num(el.pv);
+    checkSheet({mode:mode, cMin:cMin, cMax:cMax, eMin:eMin, eMax:eMax, eUnit:eUnit,
+      sMin:el.sigEnable.checked ? sMin : null, sMax:el.sigEnable.checked ? sMax : null,
+      pack:[sigUnit, el.sigEnable.checked]});
     var sigOn = el.sigEnable.checked && sMin !== null && sMax !== null;
     el.sigOut.hidden = true;
     if ([cMin, cMax, eMin, eMax, pv].some(function (v) { return v === null; }) || cMax.eq(cMin)) {
