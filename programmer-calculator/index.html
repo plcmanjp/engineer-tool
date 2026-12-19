@@ -115,6 +115,22 @@
   .device-bar .back:hover { color: var(--primary); }
   a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+
+  .word-tool{margin:0 0 1rem;padding:.75rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:.75rem}
+  .word-tool summary{cursor:pointer;min-height:2rem;font-weight:700}
+  .word-tool p{font-size:.9rem;color:var(--muted);margin:.25rem 0 .7rem}
+  .word-controls,.word-inputs,.word-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+  .word-tool label{display:grid;gap:.2rem;min-width:0;font-size:.85rem}
+  .word-tool select,.word-tool input,.word-tool button{font:inherit;color:var(--ink);background:var(--paper);padding:.45rem .55rem;min-height:44px;border:1px solid var(--line);border-radius:.4rem;min-width:0;width:100%}
+  .word-tool input{font-size:1rem}
+  .word-tool input[aria-invalid="true"]{border-color:var(--danger)}
+  .word-inputs,.word-results{margin-top:.6rem}
+  .word-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+  .word-tool button{width:auto;cursor:pointer}
+  .word-results div{min-width:0;background:var(--surface2);border-radius:.4rem;padding:.45rem .55rem}
+  .word-results dt{font-size:.82rem;color:var(--muted)}
+  .word-results dd{font:650 1rem/1.35 ui-monospace,monospace;margin:0;overflow-wrap:anywhere}
+  .word-tool #plcWordMessage{color:var(--danger)}
 </style>
 <script src="../assets/theme-init.js"></script>
 <link rel="stylesheet" href="../assets/site-theme.css">
@@ -133,6 +149,29 @@
     <h1 class="page">프로그래머 계산기</h1>
     <p class="lede">진법 변환, 비트 연산과 BCD 변환을 한 화면에서 처리하세요.</p>
   </header>
+
+
+  <details class="word-tool" id="plcWords" hidden>
+    <summary>PLC 2워드 해석</summary>
+    <p>PLC에서 읽은 연속 두 워드를 주소 순서대로 넣으세요. 워드 순서는 장비 설정에 맞춥니다.</p>
+    <div class="word-controls">
+      <label>입력 진법<select id="plcWordRadix"><option value="hex">16진수 (HEX)</option><option value="dec">10진수 (DEC)</option></select></label>
+      <label>워드 순서<select id="plcWordOrder"><option value="low">첫 워드가 하위</option><option value="high">첫 워드가 상위</option></select></label>
+    </div>
+    <div class="word-inputs">
+      <label>첫 워드 (예: D100)<input id="plcWordFirst" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="16"></label>
+      <label>다음 워드 (예: D101)<input id="plcWordSecond" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="16"></label>
+    </div>
+    <div class="word-actions"><button type="button" id="plcWordSwap">워드 순서 뒤집기</button><button type="button" id="plcWordDemo">예제 입력</button></div>
+    <p id="plcWordMessage" role="status" hidden></p>
+    <dl class="word-results" aria-live="polite">
+      <div><dt>32비트 HEX</dt><dd id="plcWordHex">—</dd></div>
+      <div><dt>실수 (REAL)</dt><dd id="plcWordFloat">—</dd></div>
+      <div><dt>부호 있는 정수 (DINT)</dt><dd id="plcWordSigned">—</dd></div>
+      <div><dt>부호 없는 정수 (UDINT)</dt><dd id="plcWordUnsigned">—</dd></div>
+    </dl>
+    <p>워드 내부의 바이트는 바꾸지 않습니다. REAL은 같은 32비트를 단정밀도 실수로 읽은 값입니다.</p>
+  </details>
 
   <section class="device">
     <div class="device-bar">
@@ -865,6 +904,7 @@
     if (e.ctrlKey || e.altKey || e.metaKey) return; // 복사·브라우저 단축키 보존
     if (helpIsOpen()) return; // 도움말 팝업이 열려 있으면 계산기 입력을 받지 않는다(Esc는 dialog가 처리)
     var ae = document.activeElement, tag = ae ? ae.tagName : "";
+    if (ae && ae.closest("#plcWords")) return; // Preserve keyboard controls inside the PLC panel.
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable)) return;
     var k = e.key;
     // 포커스된 버튼·링크는 Enter/Space 기본 동작(그 요소 활성화)을 그대로 둔다
@@ -934,5 +974,6 @@
 
 <script src="../assets/tool-help.js"></script>
 <script src="../assets/theme.js"></script>
+<script src="../assets/plc-two-word.js"></script>
 </body>
 </html>
