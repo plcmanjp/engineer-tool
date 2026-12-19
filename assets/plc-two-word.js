@@ -41,7 +41,6 @@
   }
   function updateFields() {
     for(const [field,i] of [[first,0],[second,1]]) {
-      field.inputMode=radix.value==='dec'?'numeric':'text';
       field.placeholder=radix.value==='dec'?(i?'16256':'0'):(i?'3F80':'0000');
     }
   }
