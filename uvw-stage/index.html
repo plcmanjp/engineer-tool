@@ -140,9 +140,24 @@
 #uvwDrawing{display:block;width:100%;max-height:370px;color:var(--ink,#173145);background:var(--surface,#edf4f9);border:1px solid var(--line,#8398a4);border-radius:8px}
 .uvw-outline{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:5 4;opacity:.7}
 .uvw-target{fill:#0d94882d;stroke:#008c83;stroke-width:2}
-.uvw-axis{stroke:currentColor;stroke-width:1.8;fill:none}
-.uvw-limit{stroke:#df562d;stroke-width:2.5;fill:none}
-#uvwAxesText{display:flex;flex-wrap:wrap;gap:.3rem 1rem;padding-inline-start:1.2rem;margin:.6rem 0;font-size:.87rem}
+.uvw-rail{stroke:currentColor;stroke-width:5;stroke-linecap:round;opacity:.38;fill:none}
+.uvw-current{stroke:currentColor;stroke-width:1.8;fill:var(--surface,#fff)}
+.uvw-motion{stroke:var(--uvw-motion,#006f66);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.uvw-goal{fill:var(--uvw-motion,#006f66)}
+.uvw-travel.over{--uvw-motion:#a93620}
+[data-theme=dark] #uvwDrawing{--uvw-motion:#60ddd0}
+[data-theme=dark] .uvw-travel.over{--uvw-motion:#ff977a}
+.uvw-label{font-size:17px;font-weight:700;fill:currentColor;paint-order:stroke;stroke:var(--surface,#fff);stroke-width:4px;stroke-linejoin:round}
+.uvw-leader{stroke:currentColor;stroke-width:1;opacity:.55}
+#uvwAxesText{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.45rem;padding:0;margin:.6rem 0;font-size:.88rem;list-style:none}
+#uvwAxesText li{border:1px solid var(--line,#8398a4);padding:.4rem .55rem;border-radius:8px;font-variant-numeric:tabular-nums}
+#uvwAxesText .axis-values{display:block}
+.uvw-keys{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:.35rem 0;font-size:.83rem}
+.uvw-zoom{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.5rem}
+.uvw-zoom label{display:inline-flex;min-height:44px;align-items:center;gap:.4rem;font-size:.9rem;font-weight:650;cursor:pointer}
+.uvw-zoom input{width:18px;height:18px;accent-color:#008c83}
+.uvw-zoom input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#uvwScaleText{font-size:.8rem;margin:0}
 </style>
 <script src="../assets/theme-init.js"></script>
 <link rel="stylesheet" href="../assets/site-theme.css">
@@ -239,10 +254,15 @@
           <p class="result-empty" id="moveEmpty" hidden>값을 입력하면 결과가 나옵니다</p>
           <figure class="viz-card" id="uvwPreview" hidden>
             <h3>보정 전·후 평면도</h3>
-            <svg id="uvwDrawing" role="img" aria-label="보정 전 점선, 보정 후 실선. +X는 오른쪽, +Y는 위쪽입니다." viewBox="0 0 440 330"></svg>
+            <div class="uvw-zoom">
+              <label><input type="checkbox" id="uvwZoom" aria-describedby="uvwScaleText">축 이동 10배 확대</label>
+              <p id="uvwScaleText">축 이동 ×1 · 상판과 같은 비율</p>
+            </div>
+            <svg id="uvwDrawing" role="img" aria-label="상판 보정 전후와 각 축의 레일 및 슬라이더 위치. 오른쪽은 +X, 위는 +Y입니다. 수치는 아래 목록을 참조하세요." viewBox="0 0 440 330"></svg>
+            <div class="uvw-keys" aria-hidden="true"><span>━ 고정 레일</span><span>□ 현재</span><span>■ 목표</span><span>→ 축 이송</span></div>
             <p id="uvwDelta"></p>
-            <ul id="uvwAxesText" aria-label="축별 구동 방향과 이송량"></ul>
-            <figcaption><p>점선은 보정 전, 실선은 보정 후입니다. 상판 모양은 개념도이며, 화살표는 각 축의 구동 방향과 부호를 보여줍니다. 길이와 간섭은 이 그림으로 판단하지 마세요.</p></figcaption>
+            <ul id="uvwAxesText" aria-label="축별 현재 위치, 목표 위치 및 이송량"></ul>
+            <figcaption><p>점선은 보정 전 상판, 실선은 보정 후 상판입니다. 각 축의 현재·목표 수치는 계산값이며, 그림은 입력한 반경과 배치각을 기준으로 상대 이동을 보여주는 개념도입니다. 레일 길이는 실제 스트로크 한계를 뜻하지 않습니다. 장비 치수와 간섭 판단에는 사용하지 마세요.</p></figcaption>
           </figure>
           <div class="mtable" id="moveTable" hidden>
             <div class="mrow head"><span>축</span><span>이송량</span><span>목표값</span><span>리미트</span></div>
@@ -951,6 +971,7 @@
   function clearMoveResult(show) {
     $("moveTable").hidden = true;
     $("uvwPreview").hidden = true;
+    uvwDrawingState = null;
     $("limitBadge").hidden = true;
     $("limitSkipNote").hidden = true;
     $("moveEmpty").hidden = !show;
@@ -1045,57 +1066,103 @@
     $("rPathDev").textContent = s.pathDeviationDeg === null ? PLACEHOLDER : fmtAngle(s.pathDeviationDeg) + " 도";
   }
 
-  function drawUvw(geometry, correction, result) {
+  let uvwDrawingState = null;
+  $("uvwZoom").addEventListener("change", () => {
+    if (uvwDrawingState) drawUvw(...uvwDrawingState);
+  });
+
+  function drawUvw(geometry, correction, result, currentMm) {
     const preview = $("uvwPreview"), svg = $("uvwDrawing");
-    if (!result.ok) { preview.hidden = true; return; }
+    if (!result.ok) { uvwDrawingState = null; preview.hidden = true; return; }
+    uvwDrawingState = [geometry, correction, result, currentMm];
+    const zoom = $("uvwZoom").checked ? 10 : 1;
+    $("uvwScaleText").textContent = zoom === 1
+      ? "축 이동 ×1 · 상판과 같은 비율"
+      : "축 이송만 ×10 · 상판 보정과 수치는 그대로";
     const {dxMm: dx, dyMm: dy, dtDeg: turn} = correction;
     const radius = geometry.radiusMm;
-    // Normalize before drawing to keep extreme, but valid, offsets inside a finite SVG view box.
-    const scale = Math.max(radius, Math.abs(dx), Math.abs(dy));
-    const normalized = radius/scale + Math.max(Math.abs(dx/scale), Math.abs(dy/scale));
-    const r = (radius/scale)/normalized, x = (dx/scale)/normalized, y = (dy/scale)/normalized;
-    const [cx,cy] = [220-x*68, 165+y*68];
+    // Normalize before multiplying by the drawing magnification to avoid numerical overflow.
+    const unit = Math.max(radius, Math.abs(dx), Math.abs(dy), ...result.moves.map(m => Math.abs(m.moveMm)));
+    const r = radius / unit, x = dx / unit, y = dy / unit;
     const theta = toRad(turn % 360), c = Math.cos(theta), s = Math.sin(theta);
-    const point = (a,b) => [cx+136*a,cy-136*b];
-    // Chamfer +X/+Y corner to make rotation apparent.
-    const profile = [[-.62,-.42],[.62,-.42],[.62,.21],[.42,.42],[-.62,.42]];
+    const profile = [[-.86,-.72],[.86,-.72],[.86,.46],[.60,.72],[-.86,.72]];
+    const nominalPlate = profile.map(([a,b])=>[r*a,r*b]);
+    const correctedPlate = profile.map(([a,b])=>[x+r*(a*c-b*s),y+r*(a*s+b*c)]);
+    const railAxes = geometry.axes.map((axis,index)=>{
+      const move = result.moves[index], angle = toRad(axis.thetaDeg % 360);
+      const vx = axis.drive === "X" ? 1 : 0, vy = axis.drive === "Y" ? 1 : 0;
+      const origin = [r*Math.cos(angle), r*Math.sin(angle)];
+      const delta = move.moveMm / unit * zoom;
+      const target = [origin[0]+vx*delta,origin[1]+vy*delta];
+      return {axis,move,origin,target,vx,vy,angle};
+    });
+    const bounds = [...nominalPlate,...correctedPlate,...railAxes.flatMap(a=>[a.origin,a.target])];
+    const px = Math.min(158 / Math.max(1e-12, ...bounds.map(([a])=>Math.abs(a))),
+                        105 / Math.max(1e-12, ...bounds.map(([,b])=>Math.abs(b))));
+    const point = ([a,b]) => [220+px*a,165-px*b];
     const native = "http://www.w3.org/2000/svg";
-    function shape(tag, attrs, label) {
-      const node = document.createElementNS(native,tag);
+    function shape(parent, kind, attrs, label) {
+      const node = document.createElementNS(native,kind);
       Object.entries(attrs).forEach(([key,val])=>node.setAttribute(key,String(val)));
-      if (label) node.textContent = label;
-      svg.append(node);
+      if (label !== undefined) node.textContent = label;
+      parent.append(node);
+      return node;
     }
-    function poly(after) {
-      return profile.map(([a,b]) => after
-        ? point(x+r*(a*c-b*s),y+r*(a*s+b*c)).join(",")
-        : point(r*a,r*b).join(",")).join(" ");
+    function drawPolygon(coords,cls) {
+      shape(svg,"polygon",{points:coords.map(pair=>point(pair).join(",")).join(" "),class:cls});
     }
     svg.replaceChildren();
-    shape("polygon",{points:poly(false),class:"uvw-outline"});
-    shape("polygon",{points:poly(true),class:"uvw-target"});
-    shape("text",{x:14,y:20,fill:"currentColor","font-size":13},"+X →  +Y ↑");
+    drawPolygon(nominalPlate,"uvw-outline");
+    drawPolygon(correctedPlate,"uvw-target");
+    shape(svg,"text",{x:14,y:23,fill:"currentColor","font-size":16},"+X →  +Y ↑");
     $("uvwDelta").textContent = "보정값: X " + fmtLength(dx) + " mm · Y " + fmtLength(dy) + " mm · 회전 " + fmtAngle(turn) + "°";
-    const axes = $("uvwAxesText");
+    const axes = $("uvwAxesText"), labels=[];
     axes.replaceChildren();
-    geometry.axes.forEach((axis,index)=>{
-      const move = result.moves[index], angle = toRad(axis.thetaDeg % 360);
-      const direction = Math.sign(move.moveMm);
-      const magnitude = direction === 0 ? 0 : 24;
-      // Keep indicators visible near their nominal angular locations even when the plate is far from origin.
-      const anchor = [cx+85*Math.cos(angle),cy-85*Math.sin(angle)];
-      const [ax,ay] = anchor, hx = axis.drive === "X" ? direction : 0, hy = axis.drive === "Y" ? -direction : 0;
-      const x2=ax+hx*magnitude, y2=ay+hy*magnitude;
+    for (const {axis,move,origin,target,vx,vy,angle} of railAxes) {
+      const [ax,ay] = point(origin), [bx,by] = point(target);
+      const sx = vx, sy = -vy;
+      const direction = move.moveMm === 0 ? "정지" : (move.moveMm > 0 ? "+" : "−") + axis.drive;
       const limited = move.limitState === "OVER_MAX" || move.limitState === "UNDER_MIN";
-      shape("circle",{cx:ax,cy:ay,r:3,fill:"currentColor"});
-      if (direction) {
-        shape("path",{d:`M ${ax} ${ay} L ${x2} ${y2} M ${x2-7*hx+4*hy} ${y2-7*hy-4*hx} L ${x2} ${y2} L ${x2-7*hx-4*hy} ${y2-7*hy+4*hx}`,class:limited?"uvw-limit":"uvw-axis"});
+      const group = shape(svg,"g",{class:"uvw-travel"+(limited?" over":""),"data-axis":axis.id,"data-drive":axis.drive,"data-direction":direction});
+      const halfRail = Math.max(27,Math.hypot(bx-ax,by-ay)+14);
+      const xLo = sx ? Math.max(12,ax-halfRail) : ax, xHi = sx ? Math.min(428,ax+halfRail) : ax;
+      const yLo = sy ? Math.max(30,ay-halfRail) : ay, yHi = sy ? Math.min(318,ay+halfRail) : ay;
+      shape(group,"line",{x1:xLo,y1:yLo,x2:xHi,y2:yHi,class:"uvw-rail"});
+      shape(group,"rect",{x:ax-7,y:ay-7,width:14,height:14,rx:1.8,class:"uvw-current"});
+      shape(group,"rect",{x:bx-4.5,y:by-4.5,width:9,height:9,rx:1.4,class:"uvw-goal"});
+      const len = Math.hypot(bx-ax,by-ay);
+      if (len >= 2) {
+        const dx = (bx-ax)/len, dy = (by-ay)/len, head = Math.min(8,len*.65);
+        const x1=ax+sy*12,y1=ay-sx*12,x2=bx+sy*12,y2=by-sx*12;
+        shape(group,"path",{d:`M ${x1} ${y1} L ${x2} ${y2} M ${x2-head*dx+head*.52*dy} ${y2-head*dy-head*.52*dx} L ${x2} ${y2} L ${x2-head*dx-head*.52*dy} ${y2-head*dy+head*.52*dx}`,class:"uvw-motion"});
       }
-      shape("text",{x:ax+Math.cos(angle)*13,y:ay-Math.sin(angle)*13+4,"text-anchor":"middle","font-size":13,fill:"currentColor"},axis.id);
+      const label = axis.id+" · "+axis.drive;
+      const labelWidth = label.length*9;
+      const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+      let [lx,ly] = [ax+Math.cos(angle)*43,ay-Math.sin(angle)*33];
+      lx = clamp(lx,labelWidth/2+8,432-labelWidth/2);
+      ly = clamp(ly,38,312);
+      if (labels.some(l=>Math.abs(l.x-lx)<(l.width+labelWidth)/2+5 && Math.abs(l.y-ly)<19)) {
+        const slots = [-22,22,-44,44,-66,66];
+        const offset = slots.find(off=>ly+off>=38 && ly+off<=312 && labels.every(l=>Math.abs(l.x-lx)>=(l.width+labelWidth)/2+5 || Math.abs(l.y-ly-off)>=19));
+        if (offset !== undefined) ly += offset;
+      }
+      labels.push({x:lx,y:ly,width:labelWidth,text:label,ax,ay});
       const item = document.createElement("li");
-      item.textContent = axis.id + "축 (" + axis.drive + " 구동): " + fmtLength(move.moveMm) + " mm" + (limited ? " · 리미트 초과" : "");
+      const title = document.createElement("strong");
+      title.textContent = axis.id + "축 · " + axis.drive + " 구동 · " + direction;
+      const values = document.createElement("span");
+      values.className = "axis-values";
+      values.textContent = "현재 " + fmtLength(currentMm[axis.id] ?? 0) + " → 목표 " + fmtLength(move.targetMm) + " mm";
+      const change = document.createElement("span");
+      change.textContent = "이송 " + fmtLength(move.moveMm) + " mm" + (limited ? " · 리미트 초과 (" + LIMIT_TEXT[move.limitState] + ")" : "");
+      item.append(title,values,change);
       axes.append(item);
-    });
+    }
+    for (const {x,y,text,ax,ay} of labels) {
+      shape(svg,"line",{x1:ax,y1:ay,x2:x,y2:y+4,class:"uvw-leader"});
+      shape(svg,"text",{x,y,"text-anchor":"middle",class:"uvw-label"},text);
+    }
     preview.hidden = false;
   }
   function recompute() {
@@ -1117,7 +1184,7 @@
     }
     const move = forward(parsed.inputs.geometry, parsed.inputs.correction, parsed.inputs.currentMm);
     renderMoveResult(move);
-    drawUvw(parsed.inputs.geometry, parsed.inputs.correction, move);
+    drawUvw(parsed.inputs.geometry, parsed.inputs.correction, move, parsed.inputs.currentMm);
     renderInverseResult(solve(parsed.inputs.geometry, parsed.inputs.movesMm));
   }
 
