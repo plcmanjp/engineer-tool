@@ -109,6 +109,12 @@
   footer.mock { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: center; }
   a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+.tool-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:.6rem 0}
+.tool-actions button{min-height:44px;padding:.45rem .8rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.tool-actions button:disabled{opacity:.5;cursor:default}
+.tool-actions button:focus-visible,.copy-fallback textarea:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.tool-actions [role=status]{font-size:.86rem}.copy-fallback:not([hidden]){display:block;margin:.5rem 0}
+.copy-fallback textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;background:transparent;color:inherit;font:inherit}
 </style>
 <script src="../assets/theme-init.js"></script>
 <link rel="stylesheet" href="../assets/site-theme.css">
@@ -136,6 +142,7 @@
     </div>
     <div class="screen">
       <p class="hint0">디지털 값으로 대응 신호와 공학값을 환산합니다.</p>
+      <div class="tool-actions"><button id="loadExample" type="button" hidden>예제 입력: 4–20 mA → 0–100 bar</button><span id="exampleStatus" role="status"></span></div>
 
       <!-- 1) 기준축(입력값) 파라미터 -->
       <div class="zone input">
@@ -163,6 +170,13 @@
           <div class="eq" id="eqSig" hidden>신호 = SPAN_s &times; 분해능 + OFFSET_s</div>
           <div class="badge" id="badge" hidden>&#9888; 입력 범위 초과 (외삽값)</div>
         </div>
+        <div class="tool-actions">
+          <button id="copyResult" type="button" disabled>조건과 결과 복사</button>
+          <span id="copyStatus" role="status"></span>
+        </div>
+        <label class="copy-fallback" id="copyFallback" hidden>복사할 요약 (길게 누르거나 복사 단축키 사용)
+          <textarea id="copyText" rows="4" readonly></textarea>
+        </label>
       </div>
 
       <!-- 4) XY 전달 특성 그래프 (녹색) -->
@@ -240,6 +254,7 @@
 
 <script src="../assets/vendor/decimal.js"></script>
 <script src="../assets/decimal-input.js"></script>
+<script src="../assets/result-copy.js"></script>
 <script>
 (function () {
   var mode = "AD", sigUnit = "mA";
@@ -310,7 +325,47 @@
   function fmtAx(v) { return N.plain(v, 2); }
   function within(v, a, b) { return v.gte(D.min(a, b)) && v.lte(D.max(a, b)); }
   var G = null;
+  bindEngineerResultCopy(function () {
+    if (el.resultBox.hidden || !G) return "";
+    var unit = el.euUnit.value.trim();
+    var suffix = unit ? " " + unit : "";
+    var lines = [
+      "아날로그 스케일 변환 (" + (mode === "AD" ? "A/D 입력" : "D/A 출력") + ")",
+      "PLC 카운트 범위: " + num(el.countMin) + " ~ " + num(el.countMax),
+      "공학값 범위: " + num(el.euMin) + " ~ " + num(el.euMax) + suffix,
+      "입력 PV: " + G.pv + (mode === "AD" ? " 카운트" : suffix),
+      "결과: " + el.resVal.textContent + (mode === "DA" ? " 카운트" : "")
+    ];
+    if (!el.sigOut.hidden) {
+      lines.push("신호 범위: " + num(el.sigMin) + " ~ " + num(el.sigMax) + " " + sigUnit,
+                 "대응 신호: " + el.sigVal.textContent);
+    } else if (el.sigEnable.checked) {
+      lines.push("신호 범위 입력이 유효하지 않아 대응 신호는 포함하지 않았습니다.");
+    }
+    if (G.oor) lines.push("주의: 입력 범위 초과 (외삽값)");
+    return lines.join("\n");
+  });
+  $("loadExample").addEventListener("click", function () {
+    el.countPreset.value = "0,4000";
+    el.countMin.value = "0"; el.countMax.value = "4000";
+    el.euMin.value = "0"; el.euMax.value = "100"; el.euUnit.value = "bar";
+    el.pv.value = "2000";
+    el.sigEnable.checked = true; el.sigBody.hidden = false;
+    setTab("AD"); setSigType("mA");
+    $("exampleStatus").textContent = "예제를 입력했습니다. 2000 카운트 = 12 mA = 50 bar. 카운트 범위는 예시입니다.";
+  });
+  $("loadExample").hidden = false;
+  document.querySelector(".device").addEventListener("input", function (event) {
+    if (event.target.id !== "copyText") $("exampleStatus").textContent = "";
+  });
+  document.querySelector(".device").addEventListener("change", function () {
+    $("exampleStatus").textContent = "";
+  });
   function compute() {
+    $("copyResult").disabled = true;
+    $("copyStatus").textContent = "";
+    $("copyFallback").hidden = true;
+    $("exampleStatus").textContent = "";
     var cMin = num(el.countMin), cMax = num(el.countMax);
     var sMin = num(el.sigMin), sMax = num(el.sigMax);
     var eMin = num(el.euMin), eMax = num(el.euMax), eUnit = el.euUnit.value.trim();
@@ -337,6 +392,7 @@
     G = { inMin: inMin, inMax: inMax, outMin: outMin, outMax: outMax,
       inLabel: mode === 'AD' ? '분해능' : '공학값', outLabel: mode === 'AD' ? '공학값' : '분해능', pv: pv, out: output, oor: !inRange };
     el.resultBox.hidden = false;
+    $("copyResult").disabled = false;
     el.resVal.textContent = fmt4(output) + ((mode === 'AD' && eUnit) ? ' ' + eUnit : '');
     el.resVal.className = 'val' + (inRange ? '' : ' out');
     el.sigOut.hidden = !sigOn;
