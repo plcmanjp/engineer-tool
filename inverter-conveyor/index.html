@@ -36,6 +36,15 @@
   .result { background: var(--good-soft); border: 1px solid color-mix(in srgb, var(--good) 35%, var(--line)); border-radius: 14px; padding: 12px; }
   .row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 14px; padding: 4px 0; }
   .err { color: #c2384c; font-size: 13px; min-height: 1.2em; }
+.viz-card{margin-top:14px;padding:12px;border:1px solid var(--line,#8398a4);border-radius:10px}
+.viz-card h3{font-size:1rem;margin:0 0 .4rem}
+.viz-card p{margin:.4rem 0;font-size:.88rem}
+.viz-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.viz-controls button{min-height:44px;padding:.35rem .8rem;border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent;font:inherit;font-weight:650}
+.viz-controls button:disabled{opacity:.5}
+.viz-controls button:focus-visible,.viz-card input:focus-visible,.profile-graph:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#conveyorCanvas{width:100%;height:clamp(220px,44vw,340px);border-radius:8px;overflow:hidden;margin:.6rem 0}
+#conveyorCanvas canvas{display:block;width:100%;height:100%}
 </style>
 <style>
 :root { --bg:#e9edf1; --surface:#fff; --surface-2:#f3f6f9; --ink:#18222e; --muted:#5c6772; --line:#d3dae1; --primary:#15629f; --primary-soft:#e4eef7; --good:#2e7d32; --good-soft:#e7f5ea; --error:#b3263a; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace; --sans:-apple-system,"Segoe UI","Malgun Gothic",system-ui,sans-serif; }
@@ -107,6 +116,19 @@ canvas { background:#f3f6f9; }
       <p class="hint">모터 회전을 출력축 회전으로 나눈 값입니다. 예: 10은 10:1입니다.</p>
       <p class="err" id="err"></p>
       <div class="result" id="out"></div>
+      <section class="viz-card" aria-labelledby="conveyorHeading" id="conveyorPreview" hidden>
+        <h3 id="conveyorHeading">컨베이어 동작 미리보기</h3>
+        <div class="viz-controls">
+          <button id="openConveyor" type="button" aria-expanded="false" aria-controls="conveyorPanel">3D 동작 보기</button>
+          <button id="playConveyor" type="button" aria-pressed="false" hidden>재생</button>
+        </div>
+        <div id="conveyorPanel" hidden>
+          <div id="conveyorCanvas" aria-hidden="true"></div>
+          <p id="conveyorValues"></p>
+          <p>파란색은 모터, 주황색은 감속기입니다. 속도 차이를 보여주는 개념도이며 실제 시간·크기와 다릅니다. 장비에는 연결하지 않습니다.</p>
+        </div>
+        <p id="conveyorStatus" role="status"></p>
+      </section>
     </div>
   </div>
 
@@ -163,12 +185,16 @@ function changeUnit() {
     selectedUnit = next;
     render();
   } catch (cause) {
+    previewResult = null; updateConveyor();
     picker.value = selectedUnit;
     document.getElementById('err').textContent = cause.message;
     document.getElementById('out').textContent = '';
   }
 }
+let previewResult = null;
+let updateConveyor = () => {};
 function render() {
+  previewResult = null;
   const err = document.getElementById('err'), out = document.getElementById('out');
   err.textContent = '';
   try {
@@ -183,10 +209,12 @@ function render() {
     const result = reverse
       ? computeReverse(canonical ? canonical.target : input, canonical ? canonical.unit : selectedUnit, canonical ? canonical.settings : settings)
       : finish(new D(120).times(input).div(settings.poles), input, settings);
+    previewResult = result;
     out.innerHTML = (reverse ? row('필요 주파수', fmt(result.f, 4) + ' Hz') : '') +
       row('모터 회전수', fmt(result.motor, 2) + ' rpm') + row('출력축 회전수', fmt(result.shaft, 2) + ' rpm') +
       row('선속도', fmt(result.mm_s, 4) + ' mm/s') + row('선속도', fmt(result.m_min, 4) + ' m/min');
   } catch (cause) { err.textContent = cause.message; out.textContent = ''; }
+  finally { updateConveyor(); }
 }
 function row(k, v) { return '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>'; }
 function setMode(rev) {
@@ -204,6 +232,60 @@ document.getElementById("tabRev").onclick = () => setMode(true);
 });
 document.getElementById("unit").addEventListener("change", changeUnit);
 render();
+{
+  const el = id => document.getElementById(id);
+  const toggle = el("openConveyor"), play = el("playConveyor"), panel = el("conveyorPanel");
+  const host = el("conveyorCanvas"), text = el("conveyorValues"), status = el("conveyorStatus");
+  let model = null, running = false, failed = false;
+  function setRunning(active) {
+    running = active;
+    play.textContent = active ? "일시정지" : "재생";
+    play.setAttribute("aria-pressed", String(active));
+    model?.setRunning(active);
+  }
+  function fail() {
+    failed = true;
+    setRunning(false);
+    host.hidden = true; play.hidden = true;
+    status.textContent = "이 브라우저에서는 3D를 표시할 수 없습니다. 위 계산 결과는 그대로 사용할 수 있습니다.";
+  }
+  updateConveyor = () => {
+    if (panel.hidden || failed) return;
+    const result = previewResult;
+    const speeds = result && [result.mm_s, result.shaft, result.motor].map(value=>value.toNumber());
+    const valid = speeds && speeds.every(value=>Number.isFinite(value) && value > 0);
+    if (!valid) setRunning(false);
+    model?.setRates(valid ? speeds : null);
+    play.disabled = !valid || !model;
+    text.textContent = valid
+      ? fmt(result.f, 2) + " Hz · 롤러 " + fmt(result.shaft, 2) + " rpm · 벨트 " + fmt(result.m_min, 4) + " m/min"
+      : "표시할 유효한 속도가 없습니다. 계산 입력을 확인하세요.";
+  };
+  toggle.addEventListener("click", async () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    toggle.textContent = panel.hidden ? "3D 동작 보기" : "3D 닫기";
+    if (panel.hidden) { setRunning(false); play.hidden = true; status.textContent = ""; return; }
+    if (failed) { fail(); return; }
+    if (!model) {
+      toggle.disabled = true;
+      status.textContent = "3D 미리보기를 불러오는 중입니다.";
+      try {
+        if (typeof WebGL2RenderingContext === "undefined") { fail(); return; }
+        const module = await import("../assets/conveyor-3d.js");
+        model = module.createConveyor(host, fail);
+      } catch (_) { fail(); return; }
+      finally { toggle.disabled = false; }
+      status.textContent = "";
+    }
+    play.hidden = false;
+    updateConveyor();
+  });
+  play.addEventListener("click", () => setRunning(!running));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) setRunning(false); });
+  window.addEventListener("pagehide", () => setRunning(false));
+  el("conveyorPreview").hidden = false;
+}
 </script>
 
 <script>

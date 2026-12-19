@@ -35,6 +35,18 @@
   canvas { width: 100%; height: 120px; background: var(--surface-2); border-radius: 10px; }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.viz-card{margin-top:14px;padding:12px;border:1px solid var(--line,#8398a4);border-radius:10px}
+.viz-card h3{font-size:1rem;margin:0 0 .4rem}
+.viz-card p{margin:.4rem 0;font-size:.88rem}
+.viz-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.viz-controls button{min-height:44px;padding:.35rem .8rem;border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent;font:inherit;font-weight:650}
+.viz-controls button:disabled{opacity:.5}
+.viz-controls button:focus-visible,.viz-card input:focus-visible,.profile-graph:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.profile-axis-label{font-size:.82rem;font-weight:650;margin:.4rem 0 .15rem}
+.profile-graph{cursor:crosshair;touch-action:pan-y;display:block;margin:.35rem 0}
+#profileCursor{width:100%;min-height:44px;margin:0;cursor:ew-resize}
+.profile-legend{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.85rem;margin:.25rem 0 .4rem}
+.profile-legend span::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.35em;background:var(--phase)}
 </style>
 <style>
 :root { --bg:#e9edf1; --surface:#fff; --surface-2:#f3f6f9; --ink:#18222e; --muted:#5c6772; --line:#d3dae1; --primary:#15629f; --primary-soft:#e4eef7; --good:#2e7d32; --good-soft:#e7f5ea; --error:#b3263a; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace; --sans:-apple-system,"Segoe UI","Malgun Gothic",system-ui,sans-serif; }
@@ -101,8 +113,20 @@ canvas { background:#f3f6f9; }
       <p class="hint">가감속 시간은 0과 최고속도 사이를 기준으로 합니다. 낮은 지령 속도나 짧은 이동에서는 실제 구간 시간이 짧아집니다.</p>
       <p class="err" id="err"></p>
       <div class="result" id="out"></div>
-      <canvas id="pos" width="480" height="120"></canvas>
-      <canvas id="vel" width="480" height="120"></canvas>
+      <section class="viz-card" aria-labelledby="profileHeading">
+        <h3 id="profileHeading">시간별 위치와 속도</h3>
+        <p>그래프를 누르거나 슬라이더를 움직여 시간점을 고르세요. 슬라이더에서 ←·→ 키로도 이동할 수 있습니다.</p>
+        <div class="profile-legend" aria-hidden="true">
+          <span style="--phase:#2484c4">가속</span><span style="--phase:#26967e">정속</span><span style="--phase:#d18031">감속</span>
+        </div>
+        <div class="profile-axis-label" aria-hidden="true">위치 (mm)</div>
+        <canvas id="pos" class="profile-graph" width="480" height="120"></canvas>
+        <div class="profile-axis-label" aria-hidden="true" id="profileSpeedLabel">속도 (mm/sec)</div>
+        <canvas id="vel" class="profile-graph" width="480" height="120"></canvas>
+        <label for="profileCursor">시간 커서</label>
+        <input type="range" id="profileCursor" min="0" max="1000" step="1" value="0" aria-describedby="profileReadout">
+        <p id="profileReadout"></p>
+      </section>
       <div class="btns">
         <button type="button" id="play">재생</button>
         <button type="button" id="pause">일시정지</button>
@@ -264,9 +288,20 @@ function render() {
   document.getElementById("play").disabled = !canPlay || playing;
   document.getElementById("pause").disabled = !playing;
   ["rewind", "step01", "step1", "end"].forEach(id => { document.getElementById(id).disabled = !canPlay || playing; });
-  if (p.err) { err.textContent = p.err; out.textContent = ""; draw("pos", q => q.x); draw("vel", q => q.v); return; }
+  const slider = document.getElementById("profileCursor");
+  const readout = document.getElementById("profileReadout");
+  document.getElementById("profileSpeedLabel").textContent = "속도 (" + document.getElementById("speedUnit").value + ")";
+  slider.disabled = !canPlay;
+  slider.value = canPlay ? Math.round(Math.max(0,Math.min(1,sim/p.T))*1000) : 0;
+  if (p.err) { readout.textContent = "유효한 값을 입력하면 시간점을 확인할 수 있습니다."; slider.removeAttribute("aria-valuetext"); err.textContent = p.err; out.textContent = ""; draw("pos", q => q.x); draw("vel", q => q.v); return; }
   err.textContent = "";
   const now = sample(p, sim);
+  const phase = p.T === 0 ? "이동 없음" : now.t >= p.T ? "완료" :
+    now.t < p.ta ? "가속" : now.t < p.ta+p.tc ? "정속" : "감속";
+  const cursorTime = fmt(now.t,4) + " / " + fmt(p.T,4) + " s · " + phase;
+  const cursorValue = cursorTime + " · 위치 " + fmt(now.x,3) + " mm · 속도 " + fmtSpeed(now.v) + " " + document.getElementById("speedUnit").value;
+  readout.textContent = cursorValue;
+  slider.setAttribute("aria-valuetext",cursorValue);
   out.innerHTML = [
     ["총 이론 이동시간", fmt(p.T, 4) + " s"],
     ["프로파일", p.kind],
@@ -290,6 +325,15 @@ function draw(id, yOf) {
   const ys = pts.map(yOf);
   const minY = Math.min(...ys, 0), maxY = Math.max(...ys, 0);
   const spanY = maxY - minY || 1, spanX = p.T || 1;
+  const phaseColors = ["#2484c43b", "#26967e3b", "#d180313b"];
+  let start = 0;
+  [p.ta,p.tc,p.td].forEach((duration,i)=>{
+    if (duration > 0) {
+      g.fillStyle=phaseColors[i];
+      g.fillRect((start/spanX)*c.width,0,(duration/spanX)*c.width,c.height);
+    }
+    start+=duration;
+  });
   g.beginPath();
   pts.forEach((q, i) => {
     const x = q.t / spanX * c.width;
@@ -297,9 +341,22 @@ function draw(id, yOf) {
     if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
   });
   g.strokeStyle = "#15629f"; g.lineWidth = 2; g.stroke();
-  const px = Math.min(sim, spanX) / spanX * c.width;
+  const px = Math.min(c.width-1,Math.max(1,Math.min(sim, spanX) / spanX * c.width));
   g.beginPath(); g.moveTo(px, 0); g.lineTo(px, c.height); g.strokeStyle = "#2e7d32"; g.stroke();
 }
+function seekProfile(fraction) {
+  if (!p || p.err || p.T <= 0) return;
+  playing=false; cancelAnimationFrame(animationFrame);
+  sim=p.T*Math.max(0,Math.min(1,fraction));
+  render();
+}
+document.getElementById("profileCursor").addEventListener("input",event=>seekProfile(Number(event.target.value)/1000));
+["pos","vel"].forEach(id=>{
+  document.getElementById(id).addEventListener("click",event=>{
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(rect.width>0) seekProfile((event.clientX-rect.left)/rect.width);
+  });
+});
 ["start","target","command","vmax","accel","decel"].forEach(id => {
   document.getElementById(id).addEventListener("input", () => {
     if (id === "command" || id === "vmax") speedInputs[id] = {parsed: decimal(id, true), unit: document.getElementById("speedUnit").value};
